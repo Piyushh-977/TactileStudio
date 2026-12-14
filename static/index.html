@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tactile Studio · Image analysis</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/mark.svg">
+<script defer src="/static/icons.js"></script><script defer src="/static/app.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+<div class="brand"><img width="34" height="34" src="/static/mark.svg" alt="">Tactile Studio</div>
+<nav><button id="guide" class="plain"><i data-i="BookOpen"></i>Method guide</button>
+<button id="calibrate"><i data-i="SlidersHorizontal"></i>Calibration</button></nav>
+</div></header>
+<main class="wrap">
+<div class="row heading"><h1>Image analysis</h1>
+<div class="actions"><div class="relative"><button id="examples" aria-expanded="false"><i data-i="Images"></i>Examples<i data-i="ChevronDown"></i></button>
+<div class="menu" id="samples" hidden></div></div>
+<button class="primary" id="upload"><i data-i="Upload"></i>Upload image</button>
+<input type="file" hidden id="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff"></div></div>
+<div role="alert" id="warning" hidden></div>
+<div class="cols">
+<section class="panel editor" aria-label="Image preview and conversion">
+<div class="toolbar row">
+<div class="file"><i data-i="FileImage"></i><b id="filename">Loading…</b></div>
+<div class="tabs" role="group" aria-label="Preview">
+<button data-tab="source" aria-pressed="false">Original</button><button data-tab="compare" aria-pressed="true">Compare</button><button data-tab="ink" aria-pressed="false">Tactile</button>
+</div><button class="square plain" id="expand" aria-label="Expand preview" title="Expand preview"><i data-i="Maximize2"></i></button>
+</div>
+<div class="viewport" id="viewport">
+<div class="stage" id="stage" data-tab="compare">
+<img id="tactile" alt="Binary tactile image" draggable="false"><img id="original" alt="Source image" draggable="false">
+<div class="tag before">Original</div><div class="tag after">Tactile</div>
+<div class="divider"><div><i data-i="ChevronLeft"></i><i data-i="ChevronRight"></i></div></div>
+<input type="range" aria-label="Original image percentage" min="0" max="100" value="50" id="split">
+</div>
+<div id="loading" role="status">Analyzing image…</div>
+</div>
+<div id="repair" hidden>
+<span><strong>Scan repair</strong> <span id="baselineScore"></span></span>
+<label><input id="compareLine" type="checkbox">Compare with Line art</label>
+</div>
+<div class="controls">
+<label>Conversion<select id="mode"><option value="restore">Scan repair · AI</option><option value="otsu">Auto ink · Otsu</option><option value="drawing">Line art</option><option value="edges">Photo edges</option><option value="silhouette">Silhouette</option><option value="binary">Binarize</option><option value="evaluate">Evaluate as is</option></select></label>
+<label><span><span id="thLabel">Threshold</span><output id="thValue" for="threshold"></output></span><input id="threshold" type="range" min="1" max="254" value="90"></label>
+<label><span>Line width<output id="lineValue" for="line"></output></span><input id="line" type="range" min="1" max="11" step="1" value="3"></label>
+</div>
+</section>
+<section class="panel results" aria-label="Analysis results">
+<div class="score">
+<div class="dial"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="48"/><circle id="arc" cx="55" cy="55" r="48" pathLength="100"/></svg><strong id="score" aria-live="polite">–</strong></div>
+<div><h2>Tactile Readability Score</h2><p id="summary">Mean of six metrics</p></div>
+</div>
+<div id="metrics"></div>
+<div class="relative save">
+<button id="download" class="primary" aria-expanded="false" disabled><i data-i="Download"></i>Export results<i data-i="ChevronDown"></i></button>
+<div class="menu" id="exports" hidden>
+<button data-export="ink"><i data-i="FileImage"></i>Tactile image · PNG</button>
+<button data-export="json"><i data-i="FileJson"></i>Score report · JSON</button>
+<button data-export="zip"><i data-i="Archive"></i>All results · ZIP</button>
+</div>
+</div>
+</section>
+</div>
+<section class="diag"><div class="row"><h2>Diagnostics</h2><span id="size"></span></div><div id="tiles"></div></section>
+<footer class="row"><span><i data-i="LockKeyhole"></i>Images are processed locally</span><button class="plain" id="reference"><i data-i="Plus"></i>Add SSIM reference</button><input hidden type="file" id="refFile" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff"></footer>
+</main>
+<dialog id="modal"><div class="row modal-top"><h2 id="title"></h2><button id="close" class="plain square" aria-label="Close"><i data-i="X"></i></button></div><div id="content"></div></dialog>
+<template id="settings">
+<form id="form">
+<p>Enter the actual printed width of the image. This sets the physical scale for spacing, stroke width and feature area.</p>
+<div class="fields">
+<label>Print width (mm)<input type="number" name="width_mm" min="1" max="2000" step="any" required></label>
+<label>Longest side (px)<select name="size"><option>256</option><option>512</option><option>768</option><option>1024</option><option>1536</option></select></label>
+<label>Minimum gap (mm)<input name="gap_mm" type="number" min=".01" max="50" step="any" required></label>
+<label>Minimum stroke (mm)<input name="stroke_mm" type="number" min=".01" max="25" step="any" required></label>
+<label>Feature side (mm)<input name="feature_mm" type="number" min=".01" max="100" step="any" required></label>
+<label>Gray penalty (κ)<input name="kappa" type="number" min="0" max="100" step="any" required></label>
+<label>Minimum ink (%)<input name="rho_lo" type="number" min=".01" max="99.99" step="any" required></label>
+<label>Maximum ink (%)<input name="rho_hi" type="number" min=".01" max="100" step="any" required></label>
+</div>
+<label class="check"><input name="invert" type="checkbox">Invert input for light lines on dark paper</label>
+<div class="row"><button type="button" id="defaults"><i data-i="RotateCcw"></i>Defaults</button><button class="primary">Apply calibration</button></div>
+</form>
+</template>
+<template id="help">
+<p>Use <b>Upload image</b> or drop a PNG, JPEG, WebP, BMP or TIFF onto the workspace. Images stay on this computer.</p>
+<h3>Choose a conversion</h3>
+<p><b>Scan repair</b> uses a compact neural network trained on TactileNet drawings with simulated scan defects. Use it for dark sketches with uneven lighting, faded ink, or grain. Try <b>Examples → Faded drawing</b>. Higher sensitivity admits fainter marks. Check for missing and added strokes before printing.</p>
+<p><b>Compare with Line art</b> places the earlier converter on the left at threshold 127, keeping the same line width and calibration. The score panel always describes the repaired result in this mode.</p>
+<p><b>Auto ink</b> chooses one threshold from the image histogram using Otsu’s method. It works best when ink and paper have distinct brightness levels.</p>
+<p><b>Line art</b> thins dark shapes and redraws them at the selected width. <b>Photo edges</b> smooths a photo and traces prominent edges. Lower its threshold to retain more detail. <b>Silhouette</b> traces outer boundaries. <b>Binarize</b> converts dark pixels to solid ink.</p>
+<p><b>Evaluate as is</b> scores your existing graphic. Its binarity uses grayscale before thresholding. The tactile preview and PNG show the resulting ink mask. In conversion modes the score describes the generated image.</p>
+<h3>Read the results</h3>
+<p>TRS is the arithmetic mean of spacing, stroke, closure, feature, clutter and binarity, each from 0 to 1. Higher scores indicate closer agreement with the selected criteria. Select a metric to see its measurements and suggestions.</p>
+<p>Use <b>Calibration</b> to match the printed width. Changing resolution affects skeleton measurements. Print at the specified width and check the physical result with a tactile reader. TRS cannot judge meaning or certify accessibility.</p>
+<p>To compare with a target graphic, add an aligned reference of the same aspect ratio below Diagnostics. SSIM measures visual similarity and is reported separately.</p>
+</template>
+</body></html>
